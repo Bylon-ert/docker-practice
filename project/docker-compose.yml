@@ -1,0 +1,57 @@
+services:
+  app:
+    # build говорит, как собрать образ; image даёт ему имя и тег
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: app-backend:1.0.0
+    ports:
+      - "8080:8080"
+    environment:
+      HTTP_PORT: "8080"
+      STATIC_DIR: /app/static
+      # Хост БД = имя сервиса: во внутренней сети Docker работает DNS по именам
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_USER: ${DB_USER:-app}
+      DB_PASSWORD: ${DB_PASSWORD:-secret}
+      DB_NAME: ${DB_NAME:-appdb}
+    volumes:
+      # Фронтенд монтируем только для чтения (:ro)
+      - ./frontend:/app/static:ro
+    depends_on:
+      db:
+        # Ждём не просто старта контейнера, а готовности БД принимать соединения
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - app_net
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${DB_USER:-app}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-secret}
+      POSTGRES_DB: ${DB_NAME:-appdb}
+    # Порт 5432 наружу НЕ пробрасываем: БД доступна только из сети app_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-app} -d ${DB_NAME:-appdb}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    volumes:
+      # Именованный том: данные БД переживают пересоздание контейнера
+      - db_data:/var/lib/postgresql/data
+      # SQL-скрипты первого запуска
+      - ./init:/docker-entrypoint-initdb.d:ro
+    restart: unless-stopped
+    networks:
+      - app_net
+
+volumes:
+  db_data:
+
+networks:
+  app_net:
+    driver: bridge
