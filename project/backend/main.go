@@ -54,12 +54,7 @@ func main() {
 		json.NewEncoder(w).Encode(items)
 	})
 
-	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/" {
-			r.URL.Path = "/index.html"
-		}
-		fs.ServeHTTP(w, r)
-	})
+		http.Handle("/", fs)
 
 	addr := ":" + env("HTTP_PORT", "8080")
 	log.Printf("listening on %s", addr)
