@@ -1,5 +1,5 @@
 # ---------- Этап 1: сборка ----------
-FROM golang:1.22-alpine AS builder
+FROM golang:1.22 AS builder
 
 WORKDIR /build
 
